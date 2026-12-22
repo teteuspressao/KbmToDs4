@@ -53,7 +53,7 @@ KbmToDs4 is designed for **offline / single-player games**, emulators and apps t
 | Profiles | A profiles tab to load, save, import and delete JSON profiles, and to choose the default one. The last session is saved automatically |
 | Live view | The on-screen controller lights up as you press, with stick position, axis values and loop rate |
 | HidHide integration | Optionally hides your *physical* controllers so games only see one controller |
-| Dark UI | Clean dark-themed interface (the profiles tab is in Portuguese) |
+| Dark UI | Clean dark-themed interface |
 
 ## Requirements
 - Windows 10 or 11 (x64)
@@ -123,7 +123,7 @@ The other buttons start empty. The *Max precision* profile maps every button.
 | **Poll rate** | How often the controller report is sent (60–1000 Hz) | 1000 Hz gives the lowest latency |
 | **Invert Y** | Inverts vertical aim | |
 
-**Presets:** the app starts with `profiles/perfil_perfeito_padrao.json` (sensitivity 0.52, 3643 counts/s, anti-deadzone 6%, smoothing 5%). `profiles/max_precision.json` has no smoothing and no anti-deadzone. Profiles from v1 still load, but the aim will feel different, because the engine changed.
+**Presets:** the app starts with *Perfect Profile (Default)*, saved as `profiles/perfil_perfeito_padrao.json` (sensitivity 0.52, 3643 counts/s, anti-deadzone 6%, smoothing 5%). `profiles/max_precision.json` has no smoothing and no anti-deadzone. Profiles from v1 still load, but the aim will feel different, because the engine changed.
 
 ## Hiding physical controllers (HidHide)
 If a physical controller is also connected (for example a DualSense), some games see **two** controllers. If you have [HidHide](https://github.com/nefarius/HidHide/releases) installed:

@@ -8,7 +8,7 @@ namespace KbmToDs4.Config;
 public sealed class Profile
 {
     public int Version { get; set; } = 3;
-    public string Name { get; set; } = "Perfil Perfeito (Padrão)";
+    public string Name { get; set; } = "Perfect Profile (Default)";
 
     /// <summary>Virtual-key do atalho de toggle. Padrão: a tecla que digita ' no teclado do usuário.</summary>
     public int ToggleVk { get; set; } = KeyboardLayout.ApostropheVk;
@@ -57,12 +57,12 @@ public sealed class Profile
             DirectionWindowMs, OverflowCarryMs, SubLsbPrecision);
 
     public string AimSummary() =>
-        $"Sens {SensX:0.00}x/{SensY:0.00}x · Speed {FullScaleSpeed:0} c/s · AD {AntiDeadzone * 100:0}% · Smooth {Smoothing * 100:0}% · Janela {DirectionWindowMs} ms · Carry {OverflowCarryMs} ms · {PollHz} Hz";
+        $"Sens {SensX:0.00}x/{SensY:0.00}x · Speed {FullScaleSpeed:0} c/s · AD {AntiDeadzone * 100:0}% · Smooth {Smoothing * 100:0}% · Window {DirectionWindowMs} ms · Carry {OverflowCarryMs} ms · {PollHz} Hz";
 
     public static Profile CreateDefault() => new()
     {
         Version = 3,
-        Name = "Perfil Perfeito (Padrão)",
+        Name = "Perfect Profile (Default)",
         ToggleVk = KeyboardLayout.ApostropheVk,
         EmergencyVk = 0x13,
         SensX = 0.52,

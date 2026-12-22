@@ -6,7 +6,7 @@ using KbmToDs4.Engine;
 
 namespace KbmToDs4.Gui;
 
-// Window layout: top bar, page tabs, the pages (Controller, Aim, Perfis, Settings) and the status line.
+// Window layout: top bar, page tabs, the pages (Controller, Aim, Profiles, Settings) and the status line.
 public sealed partial class MainForm
 {
     private readonly List<(PillButton Tab, Control Page)> _pages = new();
@@ -99,7 +99,7 @@ public sealed partial class MainForm
                  {
                      ("Controller", BuildControllerPage()),
                      ("Aim", BuildAimPage()),
-                     ("Perfis", BuildProfilesPage()),
+                     ("Profiles", BuildProfilesPage()),
                      ("Settings", BuildSettingsPage()),
                  })
         {
@@ -107,7 +107,7 @@ public sealed partial class MainForm
             var tab = new PillButton(name, 104, 36) { Fill = DarkTheme.Surface };
             tab.Click += (_, _) =>
             {
-                if (name == "Perfis") RefreshProfilesPage();
+                if (name == "Profiles") RefreshProfilesPage();
                 ShowPage(index);
             };
             tabs.Controls.Add(tab);
@@ -330,7 +330,7 @@ public sealed partial class MainForm
         return cb;
     }
 
-    // ------------------------------------------------------------------ Perfis
+    // ------------------------------------------------------------------ Profiles
 
     private Control BuildProfilesPage()
     {
@@ -345,7 +345,7 @@ public sealed partial class MainForm
         page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // Card 1: Perfil Perfeito (Padrão)
+        // Card 1: Perfect Profile (Default)
         var defCard = new TableLayoutPanel
         {
             AutoSize = true,
@@ -355,7 +355,7 @@ public sealed partial class MainForm
             Padding = new Padding(16, 12, 16, 14),
             Margin = new Padding(0, 0, 0, 10),
         };
-        defCard.Controls.Add(DarkTheme.MakeLabel("★ Perfil Perfeito (Padrão)", DarkTheme.Title));
+        defCard.Controls.Add(DarkTheme.MakeLabel("★ Perfect Profile (Default)", DarkTheme.Title));
         _lblDefaultSummary = DarkTheme.MakeLabel("", DarkTheme.Base, DarkTheme.Muted);
         _lblDefaultSummary.Margin = new Padding(3, 4, 3, 2);
         defCard.Controls.Add(_lblDefaultSummary);
@@ -365,9 +365,9 @@ public sealed partial class MainForm
         defCard.Controls.Add(_lblActiveProfile);
 
         var defRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = DarkTheme.Surface };
-        var btnApplyDef = new PillButton("Aplicar Perfil Perfeito", 190, 36) { Fill = DarkTheme.Accent, ForeColor = Color.White };
+        var btnApplyDef = new PillButton("Apply default profile", 190, 36) { Fill = DarkTheme.Accent, ForeColor = Color.White };
         btnApplyDef.Click += (_, _) => ApplyDefaultPerfectProfile();
-        var btnUpdateDef = new PillButton("Salvar atual como Padrão", 190, 36);
+        var btnUpdateDef = new PillButton("Save current as default", 190, 36);
         btnUpdateDef.Click += (_, _) => SaveCurrentAsDefaultProfile();
         defRow.Controls.AddRange(new Control[] { btnApplyDef, btnUpdateDef });
         defCard.Controls.Add(defRow);
@@ -387,7 +387,7 @@ public sealed partial class MainForm
         listCard.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         listCard.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var hdr = DarkTheme.MakeLabel("Perfis salvos (clique duplo para carregar)", DarkTheme.Title);
+        var hdr = DarkTheme.MakeLabel("Saved profiles (double-click to load)", DarkTheme.Title);
         hdr.Margin = new Padding(3, 0, 3, 8);
         listCard.Controls.Add(hdr, 0, 0);
 
@@ -408,15 +408,15 @@ public sealed partial class MainForm
         listCard.Controls.Add(_lstProfiles, 0, 1);
 
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = DarkTheme.Surface };
-        var btnLoadSel = new PillButton("Carregar selecionado", 165, 36) { Fill = DarkTheme.Accent, ForeColor = Color.White };
+        var btnLoadSel = new PillButton("Load selected", 165, 36) { Fill = DarkTheme.Accent, ForeColor = Color.White };
         btnLoadSel.Click += (_, _) => LoadSelectedProfile();
-        var btnSaveNew = new PillButton("Salvar atual como novo…", 185, 36);
+        var btnSaveNew = new PillButton("Save current as new…", 185, 36);
         btnSaveNew.Click += (_, _) => SaveProfile();
-        var btnImport = new PillButton("Importar arquivo…", 150, 36);
+        var btnImport = new PillButton("Import file…", 150, 36);
         btnImport.Click += (_, _) => LoadProfile();
-        var btnDelete = new PillButton("Excluir", 95, 36) { ForeColor = DarkTheme.Warn };
+        var btnDelete = new PillButton("Delete", 95, 36) { ForeColor = DarkTheme.Warn };
         btnDelete.Click += (_, _) => DeleteSelectedProfile();
-        var btnRefresh = new PillButton("Atualizar", 100, 36);
+        var btnRefresh = new PillButton("Refresh", 100, 36);
         btnRefresh.Click += (_, _) => RefreshProfilesPage();
         actions.Controls.AddRange(new Control[] { btnLoadSel, btnSaveNew, btnImport, btnDelete, btnRefresh });
         listCard.Controls.Add(actions, 0, 2);
@@ -438,7 +438,7 @@ public sealed partial class MainForm
         using var sep = new Pen(DarkTheme.Border);
         e.Graphics.DrawLine(sep, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
 
-        string title = (entry.IsDefault ? "★ PADRÃO  ·  " : "") + entry.Profile.Name + $"   ({entry.FileName})";
+        string title = (entry.IsDefault ? "★ DEFAULT  ·  " : "") + entry.Profile.Name + $"   ({entry.FileName})";
         var titleRect = new Rectangle(e.Bounds.Left + 12, e.Bounds.Top + 7, e.Bounds.Width - 24, 20);
         var subRect = new Rectangle(e.Bounds.Left + 12, e.Bounds.Top + 28, e.Bounds.Width - 24, 18);
 
@@ -451,7 +451,7 @@ public sealed partial class MainForm
     private void UpdateCurrentProfileBadge()
     {
         if (_lblActiveProfile == null) return;
-        _lblActiveProfile.Text = $"Ativo agora: {_profile.Name}  —  {_profile.AimSummary()}";
+        _lblActiveProfile.Text = $"Active now: {_profile.Name}  —  {_profile.AimSummary()}";
     }
 
     private void RefreshProfilesPage()
@@ -475,7 +475,7 @@ public sealed partial class MainForm
         int idx = _lstProfiles.SelectedIndex;
         if (idx < 0 || idx >= _profileEntries.Count)
         {
-            ShowMessage("Selecione um perfil na lista.", DarkTheme.Warn);
+            ShowMessage("Select a profile in the list.", DarkTheme.Warn);
             return;
         }
         LoadProfileFromPath(_profileEntries[idx].Path);
@@ -488,20 +488,20 @@ public sealed partial class MainForm
         var entry = _profileEntries[idx];
         if (entry.IsDefault)
         {
-            ShowMessage("O Perfil Perfeito (Padrão) não pode ser excluído.", DarkTheme.Warn);
+            ShowMessage("The default profile cannot be deleted.", DarkTheme.Warn);
             return;
         }
-        if (MessageBox.Show(this, $"Excluir o perfil \"{entry.Profile.Name}\" ({entry.FileName})?", "Excluir perfil",
+        if (MessageBox.Show(this, $"Delete the profile \"{entry.Profile.Name}\" ({entry.FileName})?", "Delete profile",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         try
         {
             File.Delete(entry.Path);
             RefreshProfilesPage();
-            ShowMessage("✔ Perfil excluído: " + entry.FileName, DarkTheme.Muted);
+            ShowMessage("✔ Profile deleted: " + entry.FileName, DarkTheme.Muted);
         }
         catch (Exception ex)
         {
-            ShowMessage("✖ Erro ao excluir: " + ex.Message, DarkTheme.Error);
+            ShowMessage("✖ Error while deleting: " + ex.Message, DarkTheme.Error);
         }
     }
 
@@ -541,16 +541,16 @@ public sealed partial class MainForm
 
         var save = new PillButton("Save profile…", 130);
         var load = new PillButton("Load profile…", 130);
-        var reset = new PillButton("Restaurar Perfil Perfeito", 185);
+        var reset = new PillButton("Restore default profile", 185);
         save.Click += (_, _) => SaveProfile();
         load.Click += (_, _) => LoadProfile();
         reset.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Restaurar mapeamento e mira para o Perfil Perfeito (Padrão)?", "Restaurar",
+            if (MessageBox.Show(this, "Restore the mapping and aim of the default profile?", "Restore",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             ApplyDefaultPerfectProfile();
         };
-        Card("Profiles", "Gerencie todos os perfis na aba Perfis ou use os atalhos abaixo.", save, load, reset);
+        Card("Profiles", "Manage all profiles in the Profiles tab, or use these shortcuts.", save, load, reset);
 
         _chkHidHide = new SwitchBox("Hide physical controllers (HidHide)" + (_hidHide.Available ? "" : ", HidHide not installed"))
             { Enabled = _hidHide.Available };

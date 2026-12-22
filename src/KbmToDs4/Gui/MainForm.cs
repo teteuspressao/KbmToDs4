@@ -292,8 +292,8 @@ public sealed partial class MainForm : Form
         ApplyHidHide();
         RefreshProfilesPage();
         ShowMessage(warnings.Count == 0
-            ? "✔ Perfil carregado: " + _profile.Name
-            : "Perfil carregado com avisos: " + string.Join(" | ", warnings),
+            ? "✔ Profile loaded: " + _profile.Name
+            : "Profile loaded with warnings: " + string.Join(" | ", warnings),
             warnings.Count == 0 ? DarkTheme.Ok : DarkTheme.Warn);
     }
 
@@ -335,7 +335,7 @@ public sealed partial class MainForm : Form
         {
             InitialDirectory = _config.ProfilesDir,
             Filter = "JSON profile (*.json)|*.json",
-            FileName = "meu_perfil.json",
+            FileName = "my_profile.json",
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
@@ -344,11 +344,11 @@ public sealed partial class MainForm : Form
             _profile.Mapping = _validator.ToDictionary();
             _config.Save(dlg.FileName, _profile);
             RefreshProfilesPage();
-            ShowMessage("✔ Perfil salvo: " + Path.GetFileName(dlg.FileName), DarkTheme.Ok);
+            ShowMessage("✔ Profile saved: " + Path.GetFileName(dlg.FileName), DarkTheme.Ok);
         }
         catch (Exception ex)
         {
-            ShowMessage("✖ Erro ao salvar: " + ex.Message, DarkTheme.Error);
+            ShowMessage("✖ Error while saving: " + ex.Message, DarkTheme.Error);
         }
     }
 
@@ -356,16 +356,16 @@ public sealed partial class MainForm : Form
     {
         try
         {
-            _profile.Name = "Perfil Perfeito (Padrão)";
+            _profile.Name = "Perfect Profile (Default)";
             _profile.Mapping = _validator.ToDictionary();
             _config.Save(_config.DefaultProfilePath, _profile);
             _config.SaveLast(_profile);
             RefreshProfilesPage();
-            ShowMessage("✔ Perfil Perfeito (Padrão) atualizado com a configuração atual.", DarkTheme.Ok);
+            ShowMessage("✔ The default profile now uses the current settings.", DarkTheme.Ok);
         }
         catch (Exception ex)
         {
-            ShowMessage("✖ Erro ao atualizar padrão: " + ex.Message, DarkTheme.Error);
+            ShowMessage("✖ Error while updating the default: " + ex.Message, DarkTheme.Error);
         }
     }
 
@@ -378,7 +378,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            ShowMessage("✖ Erro ao aplicar perfil padrão: " + ex.Message, DarkTheme.Error);
+            ShowMessage("✖ Error while applying the default profile: " + ex.Message, DarkTheme.Error);
         }
     }
 
@@ -391,7 +391,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            ShowMessage("✖ Perfil inválido: " + ex.Message, DarkTheme.Error);
+            ShowMessage("✖ Invalid profile: " + ex.Message, DarkTheme.Error);
         }
     }
 

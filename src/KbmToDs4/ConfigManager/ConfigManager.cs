@@ -109,6 +109,7 @@ public sealed class ConfigManager
             if (profile.ToggleVk == 0xDE) profile.ToggleVk = KeyboardLayout.ApostropheVk;
             profile.Version = 2;
         }
+        if (profile.Name == "Perfil Perfeito (Padrão)") profile.Name = "Perfect Profile (Default)"; // name used by v2.0.0
         if (profile.Version < 3)
         {
             profile.OverflowCarryMs = 0;
