@@ -12,3 +12,4 @@ publish/
 # Personal/runtime profiles (only the shipped presets are committed)
 profiles/*
 !profiles/max_precision.json
+!profiles/perfil_perfeito_padrao.json

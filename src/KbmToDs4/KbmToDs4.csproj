@@ -4,13 +4,17 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- WPF only hosts the 3D controller -->
+    <UseWPF>true</UseWPF>
+    <!-- WPF native DLLs go inside the single .exe -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>KbmToDs4</RootNamespace>
     <AssemblyName>KbmToDs4</AssemblyName>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-    <Version>1.1.1</Version>
+    <Version>2.0.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- GC de baixa latência / sem pausas longas na thread de saída -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -20,7 +24,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
+    <PackageReference Include="HelixToolkit.Wpf.SharpDX" Version="3.1.2" />
+    <EmbeddedResource Include="Assets\Controller\*" Exclude="Assets\Controller\*.md" LogicalName="Controller.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

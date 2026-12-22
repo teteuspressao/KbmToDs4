@@ -21,6 +21,9 @@ public struct Ds4Report : IEquatable<Ds4Report>
         return (byte)Math.Clamp(b, 0, 255);
     }
 
+    /// <summary>Inversa exata de <see cref="AxisToByte"/> (128 → 0, 255 → +1, 0 → -1).</summary>
+    public static double ByteToAxis(byte b) => b >= 128 ? (b - 128) / 127.0 : (b - 128) / 128.0;
+
     public readonly bool Equals(Ds4Report o) =>
         LX == o.LX && LY == o.LY && RX == o.RX && RY == o.RY && L2 == o.L2 && R2 == o.R2 && Buttons == o.Buttons;
 

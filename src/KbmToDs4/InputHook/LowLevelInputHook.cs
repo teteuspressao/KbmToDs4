@@ -32,6 +32,7 @@ public sealed unsafe class LowLevelInputHook : IDisposable
     private volatile int _centerX, _centerY;
     private volatile Func<PhysicalInput, bool>? _capture;
 
+    private bool _rawRegistered;
     private long _lastRawTimestamp;
     private int _lastPtX, _lastPtY;
     private bool _toggleHeld;
@@ -129,7 +130,7 @@ public sealed unsafe class LowLevelInputHook : IDisposable
         {
             new RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x02, dwFlags = RIDEV_INPUTSINK, hwndTarget = _rawHwnd },
         };
-        RegisterRawInputDevices(dev, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>());
+        _rawRegistered = RegisterRawInputDevices(dev, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>());
     }
 
     private void HandleRawInput(nint hRawInput)
@@ -251,9 +252,8 @@ public sealed unsafe class LowLevelInputHook : IDisposable
             if (!_active) return false;
 
             bool locked = _lockCursor;
-            // Fallback: se o Raw Input não entregou nada nos últimos 250 ms, usa a posição do hook.
-            long last = Volatile.Read(ref _lastRawTimestamp);
-            if (Stopwatch.GetTimestamp() - last > Stopwatch.Frequency / 4)
+            // Fallback SOMENTE se Raw Input não foi registrado (evita entrada duplicada e acelerada após pausas >250ms).
+            if (!_rawRegistered)
             {
                 int refX = locked ? _centerX : _lastPtX;
                 int refY = locked ? _centerY : _lastPtY;

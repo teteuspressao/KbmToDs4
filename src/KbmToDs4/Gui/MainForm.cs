@@ -6,39 +6,25 @@ using KbmToDs4.Mapping;
 
 namespace KbmToDs4.Gui;
 
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     private enum CaptureTarget { None, Mapping, ToggleKey, EmergencyKey }
 
     private readonly ControllerEngine _engine;
     private readonly ConfigManager _config = new();
     private readonly HidHideManager _hidHide;
-    private CheckBox _chkHidHide = null!;
     private Profile _profile;
     private MappingValidator _validator;
 
-    private readonly Dictionary<Ds4Control, Button> _bindButtons = new();
-    private readonly Dictionary<Ds4Control, Label> _rowLabels = new();
     private readonly List<Action> _settingRefreshers = new();
 
     private readonly System.Windows.Forms.Timer _uiTimer = new() { Interval = 33 };
     private readonly System.Windows.Forms.Timer _captureTimer = new() { Interval = 10_000 };
     private readonly System.Windows.Forms.Timer _flashTimer = new() { Interval = 1600 };
 
-    private Label _lblStatus = null!;
-    private Label _lblToggle = null!;
-    private Label _lblEmergency = null!;
-    private Label _lblPad = null!;
-    private Label _lblMsg = null!;
-    private Button _btnActivate = null!;
-    private Button _btnToggleKey = null!;
-    private Button _btnEmergencyKey = null!;
-    private DiagnosticsView _diag = null!;
-
     private CaptureTarget _captureTarget = CaptureTarget.None;
-    private Ds4Control _captureControl;
-    private Ds4Control _flashControl;
     private bool _suppressEvents;
+    private int _liveTick;
 
     public MainForm()
     {
@@ -50,6 +36,7 @@ public sealed class MainForm : Form
 
         BuildUi();
         ApplyAll();
+        RefreshProfilesPage();
         UpdateStatus(false);
 
         _engine.ActiveChanged += active => RunOnUi(() => UpdateStatus(active));
@@ -68,8 +55,7 @@ public sealed class MainForm : Form
             ShowMessage(ex.Message, DarkTheme.Error);
         }
 
-        _lblPad.Text = _engine.Pad.Description;
-        _lblPad.ForeColor = _engine.Pad.IsConnected ? DarkTheme.Ok : DarkTheme.Error;
+        UpdateLive();
 
         if (warnings.Count > 0)
             ShowMessage("Profile loaded with warnings: " + string.Join(" | ", warnings), DarkTheme.Warn);
@@ -77,7 +63,7 @@ public sealed class MainForm : Form
         _hidHide.RecoverFromCrash();
         Shown += (_, _) => ApplyHidHide(); // só depois do handle existir (o resultado volta via BeginInvoke)
 
-        _uiTimer.Tick += (_, _) => _diag.UpdateSnapshot(_engine.GetSnapshot());
+        _uiTimer.Tick += (_, _) => UpdateLive();
         _uiTimer.Start();
         _captureTimer.Tick += (_, _) =>
         {
@@ -87,392 +73,65 @@ public sealed class MainForm : Form
         _flashTimer.Tick += (_, _) =>
         {
             _flashTimer.Stop();
-            if (_flashControl != Ds4Control.None && _bindButtons.TryGetValue(_flashControl, out var b))
-                b.BackColor = DarkTheme.SurfaceAlt;
-            _flashControl = Ds4Control.None;
+            _view.Flashing = Ds4Control.None;
         };
     }
 
     private bool IsReservedKey(int vk) => vk == (_profile?.ToggleVk ?? KeyboardLayout.ApostropheVk) || vk == (_profile?.EmergencyVk ?? 0x13);
 
-    // ================================================================== construção da UI
-
-    private void BuildUi()
-    {
-        Text = "KBM → DualShock 4 (ViGEm)";
-        BackColor = DarkTheme.Background;
-        ForeColor = DarkTheme.Text;
-        Font = DarkTheme.Base;
-        ClientSize = new Size(1200, 800);
-        MinimumSize = new Size(1000, 680);
-        StartPosition = FormStartPosition.CenterScreen;
-        Padding = new Padding(8);
-        try
-        {
-            Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? Application.ExecutablePath);
-        }
-        catch
-        {
-            // mantém o ícone padrão
-        }
-
-        // ---- cabeçalho
-        var header = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            Height = 56,
-            BackColor = DarkTheme.Surface,
-            Padding = new Padding(8, 8, 8, 4),
-            WrapContents = false,
-        };
-        _lblStatus = DarkTheme.MakeLabel("● INACTIVE", DarkTheme.Title, DarkTheme.Muted);
-        _lblStatus.Margin = new Padding(3, 3, 16, 3);
-        _btnActivate = DarkTheme.MakeButton("Enable Controller Mode", 170);
-        _btnActivate.Click += (_, _) => _engine.SetActive(!_engine.IsActive);
-        _lblToggle = DarkTheme.MakeLabel("Toggle: '");
-        _btnToggleKey = DarkTheme.MakeButton("Change", 80);
-        _btnToggleKey.Click += (_, _) => BeginCapture(CaptureTarget.ToggleKey, Ds4Control.None);
-        _lblEmergency = DarkTheme.MakeLabel("Emergency: Pause");
-        _btnEmergencyKey = DarkTheme.MakeButton("Change", 80);
-        _btnEmergencyKey.Click += (_, _) => BeginCapture(CaptureTarget.EmergencyKey, Ds4Control.None);
-        _lblPad = DarkTheme.MakeLabel("", DarkTheme.Small, DarkTheme.Muted);
-        _lblPad.Margin = new Padding(16, 10, 3, 3);
-        header.Controls.AddRange(new Control[]
-        {
-            _lblStatus, _btnActivate, _lblToggle, _btnToggleKey, _lblEmergency, _btnEmergencyKey, _lblPad,
-        });
-
-        _lblMsg = new Label
-        {
-            Dock = DockStyle.Top,
-            Height = 28,
-            Padding = new Padding(8, 6, 8, 0),
-            ForeColor = DarkTheme.Muted,
-            BackColor = DarkTheme.Background,
-            Text = "Press the toggle key inside the game to enter Controller Mode. Pause = emergency.",
-            AutoEllipsis = true,
-        };
-
-        // ---- corpo: mapeamento | ajustes + perfis + diagnóstico
-        var body = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
-            BackColor = DarkTheme.Background,
-        };
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-        body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-        body.Controls.Add(BuildMappingPanel(), 0, 0);
-        body.Controls.Add(BuildRightPanel(), 1, 0);
-
-        Controls.Add(body);
-        Controls.Add(_lblMsg);
-        Controls.Add(header);
-    }
-
-    private Control BuildMappingPanel()
-    {
-        var group = DarkTheme.MakeGroup("1:1 mapping matrix  (each input ↔ exactly one control)");
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = DarkTheme.Surface };
-
-        var grid = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            ColumnCount = 3,
-            BackColor = DarkTheme.Surface,
-            Padding = new Padding(0, 0, 12, 0),
-        };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 175));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
-
-        foreach (var (groupName, controls) in Ds4ControlInfo.Groups)
-        {
-            var title = DarkTheme.MakeLabel(groupName.ToUpperInvariant(), DarkTheme.Bold, DarkTheme.Accent);
-            title.Margin = new Padding(3, 12, 3, 2);
-            grid.Controls.Add(title);
-            grid.SetColumnSpan(title, 3);
-
-            foreach (var control in controls)
-            {
-                var c = control;
-                var name = DarkTheme.MakeLabel(Ds4ControlInfo.DisplayName(c), DarkTheme.Base, DarkTheme.Text);
-                var bind = DarkTheme.MakeButton("");
-                bind.AutoSize = false;
-                bind.Dock = DockStyle.Fill;
-                bind.TextAlign = ContentAlignment.MiddleLeft;
-                bind.Click += (_, _) => OnBindClick(c);
-                var clear = DarkTheme.MakeButton("Clear", 72);
-                clear.Click += (_, _) => OnClearClick(c);
-
-                grid.Controls.Add(name);
-                grid.Controls.Add(bind);
-                grid.Controls.Add(clear);
-                _bindButtons[c] = bind;
-                _rowLabels[c] = name;
-            }
-        }
-
-        var hint = DarkTheme.MakeLabel(
-            "Free keys by default: R, 2, X, Z, C, G, V. To use one, clear a slot and click it.",
-            DarkTheme.Small, DarkTheme.Muted);
-        hint.Margin = new Padding(3, 12, 3, 6);
-        grid.Controls.Add(hint);
-        grid.SetColumnSpan(hint, 3);
-
-        scroll.Controls.Add(grid);
-        group.Controls.Add(scroll);
-        return group;
-    }
-
-    private Control BuildRightPanel()
-    {
-        var col = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            BackColor = DarkTheme.Background,
-        };
-        col.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        col.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        col.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-        col.Controls.Add(BuildAimPanel(), 0, 0);
-        col.Controls.Add(BuildProfilePanel(), 0, 1);
-
-        var diagGroup = DarkTheme.MakeGroup("Live diagnostics");
-        _diag = new DiagnosticsView { Dock = DockStyle.Fill };
-        diagGroup.Controls.Add(_diag);
-        col.Controls.Add(diagGroup, 0, 2);
-        return col;
-    }
-
-    private Control BuildAimPanel()
-    {
-        var group = DarkTheme.MakeGroup("Aim: Mouse → Right Stick");
-        group.AutoSize = true;
-        group.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        group.Dock = DockStyle.Top;
-
-        var t = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            ColumnCount = 3,
-            BackColor = DarkTheme.Surface,
-        };
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
-
-        AddSlider(t, "Sensitivity X", 10, 1000, p => (int)Math.Round(p.SensX * 100), (p, v) => p.SensX = v / 100.0, v => $"{v / 100.0:0.00}x");
-        AddSlider(t, "Sensitivity Y", 10, 1000, p => (int)Math.Round(p.SensY * 100), (p, v) => p.SensY = v / 100.0, v => $"{v / 100.0:0.00}x");
-        AddSlider(t, "Anti-Deadzone", 0, 100, p => (int)Math.Round(p.AntiDeadzone * 100), (p, v) => p.AntiDeadzone = v / 100.0, v => $"{v}%");
-        AddSlider(t, "Smoothing", 0, 95, p => (int)Math.Round(p.Smoothing * 100), (p, v) => p.Smoothing = v / 100.0, v => $"{v}%");
-        AddSlider(t, "Exponent (exp. curve)", 10, 40, p => (int)Math.Round(p.CurveExponent * 10), (p, v) => p.CurveExponent = v / 10.0, v => $"{v / 10.0:0.0}");
-        AddSlider(t, "Speed for 100%", 5, 100, p => (int)Math.Round(p.FullScaleSpeed / 100), (p, v) => p.FullScaleSpeed = v * 100.0, v => $"{v * 100} c/s");
-        AddSlider(t, "Precision window", 1, 50, p => p.DirectionWindowMs, (p, v) => p.DirectionWindowMs = v, v => $"{v} ms");
-        AddSlider(t, "Return to center", 5, 100, p => p.StopTimeoutMs, (p, v) => p.StopTimeoutMs = v, v => $"{v} ms");
-        AddSlider(t, "Poll rate (loop)", 60, 1000, p => p.PollHz, (p, v) => p.PollHz = v, v => $"{v} Hz");
-
-        // curva
-        var curveLabel = DarkTheme.MakeLabel("Response curve");
-        var curve = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = DarkTheme.SurfaceAlt,
-            ForeColor = DarkTheme.Text,
-            Dock = DockStyle.Fill,
-        };
-        curve.Items.AddRange(new object[] { "Linear", "Exponential", "S-Curve" });
-        curve.SelectedIndexChanged += (_, _) =>
-        {
-            if (_suppressEvents || curve.SelectedIndex < 0) return;
-            _profile.Curve = (ResponseCurve)curve.SelectedIndex;
-            PushSettings();
-        };
-        _settingRefreshers.Add(() => curve.SelectedIndex = (int)_profile.Curve);
-        t.Controls.Add(curveLabel);
-        t.Controls.Add(curve);
-        t.SetColumnSpan(curve, 2);
-
-        // opções
-        var opts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, BackColor = DarkTheme.Surface };
-        opts.Controls.Add(MakeCheck("Invert Y", p => p.InvertY, (p, v) => p.InvertY = v));
-        opts.Controls.Add(MakeCheck("Lock cursor", p => p.LockCursor, (p, v) => p.LockCursor = v));
-        opts.Controls.Add(MakeCheck("Hide cursor", p => p.HideCursor, (p, v) => p.HideCursor = v));
-        opts.Controls.Add(MakeCheck("Normalize WASD diagonal", p => p.NormalizeDiagonal, (p, v) => p.NormalizeDiagonal = v));
-        t.Controls.Add(opts);
-        t.SetColumnSpan(opts, 3);
-
-        group.Controls.Add(t);
-        return group;
-    }
-
-    private void AddSlider(TableLayoutPanel t, string label, int min, int max,
-        Func<Profile, int> get, Action<Profile, int> set, Func<int, string> format)
-    {
-        var name = DarkTheme.MakeLabel(label);
-        var value = DarkTheme.MakeLabel("", DarkTheme.Bold, DarkTheme.Accent);
-        var bar = new TrackBar
-        {
-            Minimum = min,
-            Maximum = max,
-            TickStyle = TickStyle.None,
-            AutoSize = false,
-            Height = 28,
-            Dock = DockStyle.Fill,
-            BackColor = DarkTheme.Surface,
-            SmallChange = 1,
-            LargeChange = Math.Max(1, (max - min) / 20),
-        };
-        bar.ValueChanged += (_, _) =>
-        {
-            value.Text = format(bar.Value);
-            if (_suppressEvents) return;
-            set(_profile, bar.Value);
-            PushSettings();
-        };
-        _settingRefreshers.Add(() =>
-        {
-            bar.Value = Math.Clamp(get(_profile), min, max);
-            value.Text = format(bar.Value);
-        });
-        t.Controls.Add(name);
-        t.Controls.Add(bar);
-        t.Controls.Add(value);
-    }
-
-    private CheckBox MakeCheck(string text, Func<Profile, bool> get, Action<Profile, bool> set)
-    {
-        var cb = new CheckBox
-        {
-            Text = text,
-            AutoSize = true,
-            ForeColor = DarkTheme.Text,
-            BackColor = DarkTheme.Surface,
-            FlatStyle = FlatStyle.Flat,
-            Margin = new Padding(3, 6, 12, 3),
-        };
-        cb.CheckedChanged += (_, _) =>
-        {
-            if (_suppressEvents) return;
-            set(_profile, cb.Checked);
-            PushSettings();
-        };
-        _settingRefreshers.Add(() => cb.Checked = get(_profile));
-        return cb;
-    }
-
-    private Control BuildProfilePanel()
-    {
-        var group = DarkTheme.MakeGroup("Profiles (JSON)");
-        group.AutoSize = true;
-        group.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        group.Dock = DockStyle.Top;
-
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = DarkTheme.Surface };
-        var save = DarkTheme.MakeButton("Save…", 100);
-        var load = DarkTheme.MakeButton("Load…", 100);
-        var reset = DarkTheme.MakeButton("Reset to 1:1 default", 150);
-        var restore = DarkTheme.MakeButton("Release cursor (emergency)", 200);
-        restore.ForeColor = DarkTheme.Warn;
-
-        save.Click += (_, _) => SaveProfile();
-        load.Click += (_, _) => LoadProfile();
-        reset.Click += (_, _) =>
-        {
-            if (MessageBox.Show(this, "Restore mapping and settings to the 1:1 default?", "Reset",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            _engine.SetActive(false);
-            _profile = Profile.CreateDefault();
-            _validator = MappingValidator.CreateDefault(IsReservedKey);
-            ApplyAll();
-            ApplyHidHide();
-            ShowMessage("1:1 default restored.", DarkTheme.Ok);
-        };
-        restore.Click += (_, _) =>
-        {
-            _engine.SetActive(false);
-            CursorLock.ForceRestore();
-            ShowMessage("Cursor released and Controller Mode turned off.", DarkTheme.Ok);
-        };
-
-        _chkHidHide = new CheckBox
-        {
-            Text = "Hide physical controllers (HidHide)",
-            AutoSize = true,
-            ForeColor = DarkTheme.Text,
-            BackColor = DarkTheme.Surface,
-            FlatStyle = FlatStyle.Flat,
-            Margin = new Padding(3, 9, 12, 3),
-            Enabled = _hidHide.Available,
-        };
-        _chkHidHide.CheckedChanged += (_, _) =>
-        {
-            if (_suppressEvents) return;
-            _profile.HideRealControllers = _chkHidHide.Checked;
-            ApplyHidHide();
-        };
-        _settingRefreshers.Add(() => _chkHidHide.Checked = _profile.HideRealControllers && _hidHide.Available);
-
-        flow.WrapContents = false;
-        flow.Controls.AddRange(new Control[] { save, load, reset, restore });
-
-        // Linha própria para o HidHide (não depende de quebra de linha do FlowLayoutPanel).
-        var stack = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            ColumnCount = 1,
-            RowCount = 2,
-            BackColor = DarkTheme.Surface,
-        };
-        stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        stack.Controls.Add(flow, 0, 0);
-        stack.Controls.Add(_chkHidHide, 0, 1);
-        if (!_hidHide.Available) _chkHidHide.Text += "  — HidHide not installed";
-
-        group.Controls.Add(stack);
-        return group;
-    }
-
     // ================================================================== mapeamento
 
-    private void OnBindClick(Ds4Control c)
+    private void UpdateLive()
     {
+        if (WindowState == FormWindowState.Minimized) return;
+        if (ActiveForm == null && ++_liveTick % 3 != 0) return; // another window (the game) is in front: 10 fps is enough
+        var s = _engine.GetSnapshot();
+        _view.UpdateSnapshot(s);
+        _preview.UpdateSnapshot(s);
+        string text = _engine.Pad.Description + (s.LoopHz > 0 ? $"   ·   {s.LoopHz:0} Hz" : "");
+        if (_lblPad.Text != text) _lblPad.Text = text;
+        _lblPad.ForeColor = _engine.Pad.IsConnected ? DarkTheme.Ok : DarkTheme.Error;
+    }
+
+    private void Select(Ds4Control c)
+    {
+        if (_captureTarget != CaptureTarget.None) return;
+        _view.Selected = c;
+        RefreshEditor();
+    }
+
+    /// <summary>First click selects; an empty control, or a second click, goes straight to capture.</summary>
+    private void OnControlClick(Ds4Control c)
+    {
+        if (_captureTarget != CaptureTarget.None) return;
+        bool again = _view.Selected == c;
+        Select(c);
+        if (c == Ds4Control.None) return;
         if (_engine.IsActive)
         {
             ShowMessage("Turn off Controller Mode to edit the mapping.", DarkTheme.Warn);
             return;
         }
-        if (_captureTarget != CaptureTarget.None) return;
+        if (!_validator.TryGet(c, out _) || (again && c != Ds4Control.RightStickMouse)) AssignSelected();
+    }
 
-        if (_validator.TryGet(c, out var current))
-        {
-            ShowMessage($"{Ds4ControlInfo.DisplayName(c)} is already taken by {current.DisplayName}. Click Clear before reassigning it.", DarkTheme.Warn);
-            Flash(c);
-            return;
-        }
-
+    private void AssignSelected()
+    {
+        var c = _view.Selected;
+        if (c == Ds4Control.None) return;
         if (c == Ds4Control.RightStickMouse)
         {
-            ApplyBind(c, PhysicalInput.MouseMove);
+            if (_validator.TryGet(c, out _)) ShowPage(1);
+            else if (_engine.IsActive) ShowMessage("Turn off Controller Mode to edit the mapping.", DarkTheme.Warn);
+            else ApplyBind(c, PhysicalInput.MouseMove);
             return;
         }
-
         BeginCapture(CaptureTarget.Mapping, c);
     }
 
     private void OnClearClick(Ds4Control c)
     {
+        if (_captureTarget != CaptureTarget.None) return;
         if (_engine.IsActive)
         {
             ShowMessage("Turn off Controller Mode to edit the mapping.", DarkTheme.Warn);
@@ -487,7 +146,11 @@ public sealed class MainForm : Form
 
     private void ApplyBind(Ds4Control c, PhysicalInput p)
     {
+        // Changing a control replaces its own input; it is put back if the new one is refused.
+        bool had = _validator.TryGet(c, out var old);
+        if (had) _validator.Clear(c);
         var result = _validator.TryBind(c, p);
+        if (!result.Ok && had) _validator.TryBind(c, old);
         if (result.Ok)
         {
             RefreshMapping();
@@ -500,30 +163,15 @@ public sealed class MainForm : Form
 
     private void RefreshMapping()
     {
-        foreach (var (c, button) in _bindButtons)
-        {
-            if (_validator.TryGet(c, out var p))
-            {
-                button.Text = p.DisplayName;
-                button.ForeColor = DarkTheme.Text;
-            }
-            else
-            {
-                button.Text = "— empty — click to assign";
-                button.ForeColor = DarkTheme.Muted;
-            }
-        }
+        _view.SetBindings(_validator.Bindings);
+        RefreshEditor();
         _profile.Mapping = _validator.ToDictionary();
         _engine.SetMapping(_validator.BuildTable());
     }
 
     private void Flash(Ds4Control c)
     {
-        if (!_bindButtons.TryGetValue(c, out var b)) return;
-        if (_flashControl != Ds4Control.None && _bindButtons.TryGetValue(_flashControl, out var prev))
-            prev.BackColor = DarkTheme.SurfaceAlt;
-        _flashControl = c;
-        b.BackColor = Color.FromArgb(110, 40, 40);
+        _view.Flashing = c;
         _flashTimer.Stop();
         _flashTimer.Start();
     }
@@ -540,7 +188,6 @@ public sealed class MainForm : Form
         if (_captureTarget != CaptureTarget.None) return;
 
         _captureTarget = target;
-        _captureControl = control;
         bool keysOnly = target != CaptureTarget.Mapping;
 
         // Executa na thread do hook: apenas filtra e agenda o resultado na GUI.
@@ -552,10 +199,10 @@ public sealed class MainForm : Form
             return true;
         };
 
-        if (target == CaptureTarget.Mapping && _bindButtons.TryGetValue(control, out var b))
+        if (target == CaptureTarget.Mapping)
         {
-            b.Text = "⌨ / 🖱  waiting for input…";
-            b.ForeColor = DarkTheme.Accent;
+            _view.Capturing = control;
+            RefreshEditor();
         }
         ShowMessage(keysOnly
             ? "Press the new key… (Pause cancels)"
@@ -569,7 +216,7 @@ public sealed class MainForm : Form
         _engine.Hook.Capture = null;
         _captureTimer.Stop();
         _captureTarget = CaptureTarget.None;
-        _captureControl = Ds4Control.None;
+        _view.Capturing = Ds4Control.None;
         RefreshMapping();
     }
 
@@ -623,11 +270,32 @@ public sealed class MainForm : Form
         _validator.IsReservedKey = IsReservedKey;
         _lblToggle.Text = "Toggle: " + PhysicalInput.KeyDisplayName(_profile.ToggleVk);
         _lblEmergency.Text = "Emergency: " + PhysicalInput.KeyDisplayName(_profile.EmergencyVk);
-        _engine.ApplyProfile(_profile);
+        PushSettings();
         RefreshMapping();
+        UpdateCurrentProfileBadge();
     }
 
-    private void PushSettings() => _engine.ApplyProfile(_profile);
+    private void PushSettings()
+    {
+        _engine.ApplyProfile(_profile);
+        _preview.SetAim(_profile.ToAimSettings());
+        UpdateCurrentProfileBadge();
+    }
+
+    private void ApplyLoadedProfile(Profile loaded)
+    {
+        _engine.SetActive(false);
+        _profile = loaded;
+        var warnings = new List<string>();
+        _validator = MappingValidator.FromDictionary(_profile.Mapping, IsReservedKey, warnings);
+        ApplyAll();
+        ApplyHidHide();
+        RefreshProfilesPage();
+        ShowMessage(warnings.Count == 0
+            ? "✔ Perfil carregado: " + _profile.Name
+            : "Perfil carregado com avisos: " + string.Join(" | ", warnings),
+            warnings.Count == 0 ? DarkTheme.Ok : DarkTheme.Warn);
+    }
 
     /// <summary>Liga/desliga o HidHide conforme o perfil, fora da thread da GUI.</summary>
     private void ApplyHidHide()
@@ -667,7 +335,7 @@ public sealed class MainForm : Form
         {
             InitialDirectory = _config.ProfilesDir,
             Filter = "JSON profile (*.json)|*.json",
-            FileName = "profile.json",
+            FileName = "meu_perfil.json",
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
@@ -675,11 +343,55 @@ public sealed class MainForm : Form
             _profile.Name = Path.GetFileNameWithoutExtension(dlg.FileName);
             _profile.Mapping = _validator.ToDictionary();
             _config.Save(dlg.FileName, _profile);
-            ShowMessage("✔ Profile saved: " + dlg.FileName, DarkTheme.Ok);
+            RefreshProfilesPage();
+            ShowMessage("✔ Perfil salvo: " + Path.GetFileName(dlg.FileName), DarkTheme.Ok);
         }
         catch (Exception ex)
         {
-            ShowMessage("✖ Error while saving: " + ex.Message, DarkTheme.Error);
+            ShowMessage("✖ Erro ao salvar: " + ex.Message, DarkTheme.Error);
+        }
+    }
+
+    private void SaveCurrentAsDefaultProfile()
+    {
+        try
+        {
+            _profile.Name = "Perfil Perfeito (Padrão)";
+            _profile.Mapping = _validator.ToDictionary();
+            _config.Save(_config.DefaultProfilePath, _profile);
+            _config.SaveLast(_profile);
+            RefreshProfilesPage();
+            ShowMessage("✔ Perfil Perfeito (Padrão) atualizado com a configuração atual.", DarkTheme.Ok);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("✖ Erro ao atualizar padrão: " + ex.Message, DarkTheme.Error);
+        }
+    }
+
+    private void ApplyDefaultPerfectProfile()
+    {
+        try
+        {
+            var def = _config.LoadDefaultOrBuiltIn();
+            ApplyLoadedProfile(def);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("✖ Erro ao aplicar perfil padrão: " + ex.Message, DarkTheme.Error);
+        }
+    }
+
+    private void LoadProfileFromPath(string path)
+    {
+        try
+        {
+            var loaded = _config.Load(path);
+            ApplyLoadedProfile(loaded);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("✖ Perfil inválido: " + ex.Message, DarkTheme.Error);
         }
     }
 
@@ -691,32 +403,17 @@ public sealed class MainForm : Form
             Filter = "JSON profile (*.json)|*.json",
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        try
-        {
-            var loaded = _config.Load(dlg.FileName);
-            _engine.SetActive(false);
-            _profile = loaded;
-            var warnings = new List<string>();
-            _validator = MappingValidator.FromDictionary(_profile.Mapping, IsReservedKey, warnings);
-            ApplyAll();
-            ApplyHidHide();
-            ShowMessage(warnings.Count == 0
-                ? "✔ Profile loaded: " + _profile.Name
-                : "Profile loaded with warnings: " + string.Join(" | ", warnings),
-                warnings.Count == 0 ? DarkTheme.Ok : DarkTheme.Warn);
-        }
-        catch (Exception ex)
-        {
-            ShowMessage("✖ Invalid profile: " + ex.Message, DarkTheme.Error);
-        }
+        LoadProfileFromPath(dlg.FileName);
     }
 
     private void UpdateStatus(bool active)
     {
         _lblStatus.Text = active ? "● ACTIVE" : "● INACTIVE";
         _lblStatus.ForeColor = active ? DarkTheme.Ok : DarkTheme.Muted;
-        _btnActivate.Text = active ? "Disable (Desktop)" : "Enable Controller Mode";
-        Text = active ? "● ACTIVE — KBM → DualShock 4" : "KBM → DualShock 4 (ViGEm)";
+        _btnActivate.Text = active ? "Disable Controller Mode" : "Enable Controller Mode";
+        _btnActivate.Fill = active ? DarkTheme.SurfaceAlt : DarkTheme.Accent;
+        _btnActivate.Invalidate();
+        Text = active ? "● ACTIVE — KBM → DualShock 4 v2 (3D + Precision)" : "KBM → DualShock 4 v2 (3D + Precision)";
     }
 
     private void ShowMessage(string text, Color color)

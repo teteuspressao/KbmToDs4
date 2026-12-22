@@ -18,6 +18,32 @@ internal static class DarkTheme
     public static readonly Font Title = new("Segoe UI Semibold", 15f);
     public static readonly Font Small = new("Segoe UI", 8.25f);
 
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SetWindowTheme(nint hwnd, string app, string? idList);
+
+    /// <summary>Dark title bar for a window, dark scroll bars for anything else (ignored by older Windows versions).</summary>
+    public static void UseDarkFrame(Control c) => c.HandleCreated += (_, _) =>
+    {
+        int on = 1;
+        if (c is Form) _ = DwmSetWindowAttribute(c.Handle, 20, ref on, sizeof(int));
+        else _ = SetWindowTheme(c.Handle, "DarkMode_Explorer", null);
+    };
+
+    public static System.Drawing.Drawing2D.GraphicsPath RoundRect(RectangleF r, float radius)
+    {
+        float d = Math.Max(1, Math.Min(radius * 2, Math.Min(r.Width, r.Height)));
+        var p = new System.Drawing.Drawing2D.GraphicsPath();
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
     public static Button MakeButton(string text, int width = 0)
     {
         var b = new Button

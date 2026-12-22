@@ -24,7 +24,7 @@ public sealed class ControllerEngine : IDisposable
 
     private volatile AimSettings _aimSettings = AimSettings.Default;
     private volatile MappingTable _table = MappingTable.Empty;
-    private volatile int _pollHz = 250;
+    private volatile int _pollHz = 1000;
     private volatile bool _normalizeDiagonal = true;
     private volatile bool _lockCursor = true;
     private volatile bool _hideCursor = true;
@@ -252,9 +252,10 @@ public sealed class ControllerEngine : IDisposable
         var (dx, dy) = _state.TakeMouse();
         if (table.MouseMoveToRightStick)
         {
-            var (ax, ay) = _aim.Update(dx, dy, dt, _aimSettings);
-            r.RX = Ds4Report.AxisToByte(ax);
-            r.RY = Ds4Report.AxisToByte(ay);
+            // v2: o motor já devolve os bytes finais (quantização com error feedback, sem arredondamento cego).
+            var (bx, by) = _aim.Update(dx, dy, dt, _aimSettings);
+            r.RX = bx;
+            r.RY = by;
         }
         else
         {
