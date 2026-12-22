@@ -93,7 +93,7 @@ public readonly record struct PhysicalInput(PhysicalKind Kind, int Code)
 
     public static string KeyDisplayName(int vk) => vk switch
     {
-        0xDE => "' (apostrophe)",
+        _ when vk == KeyboardLayout.ApostropheVk => "' (apostrophe)",
         0x13 => "Pause/Break",
         0x20 => "Space",
         0x09 => "Tab",
@@ -110,6 +110,6 @@ public readonly record struct PhysicalInput(PhysicalKind Kind, int Code)
         0x91 => "Scroll Lock",
         >= 0x30 and <= 0x39 => ((char)vk).ToString(),
         >= 0x41 and <= 0x5A => ((char)vk).ToString(),
-        _ => ((Keys)vk).ToString(),
+        _ => KeyboardLayout.OemChar(vk) ?? ((Keys)vk).ToString(),
     };
 }

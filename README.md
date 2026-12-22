@@ -53,25 +53,28 @@ KbmToDs4 is designed for **offline / single-player games**, emulators and apps t
 
 ## Requirements
 - Windows 10 or 11 (x64)
-- **[ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases)** (required)
-- *Optional:* **[HidHide](https://github.com/nefarius/HidHide/releases)**, only if you want to hide physical controllers
+- **[ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases)** (required; the app installs it for you)
+- *Optional:* **[HidHide](https://github.com/nefarius/HidHide/releases)**, only if you want to hide physical controllers (the app can install it too)
 
 The release `.exe` is self-contained, so you do **not** need to install .NET.
 
 ## Installation
-1. Install **ViGEmBus**: download `ViGEmBus_x.y.z_x64_x86_arm64.exe` from the [ViGEmBus releases](https://github.com/nefarius/ViGEmBus/releases), run it and reboot if asked.
-   - Check: *Device Manager → System devices → **Nefarius Virtual Gamepad Emulation Bus***.
-2. Go to the [Releases](../../releases) page of this repository and download one of these:
+1. Go to the [Releases](../../releases) page of this repository and download one of these:
    - **`KbmToDs4.exe`**: just the app. Download it and double-click.
    - **`KbmToDs4-vX.Y.Z.zip`**: the app plus ready-made profiles (including *Max precision*), this README and the license. Extract it anywhere and run `KbmToDs4.exe`.
-3. Keep the app in its own folder, because it creates a `profiles` folder next to itself.
+2. Keep the app in its own folder, because it creates a `profiles` folder next to itself.
+3. Open it. If a driver is missing, a **setup screen** appears:
+   - **ViGEmBus** is required. The app only opens after it is installed.
+   - **HidHide** is optional. It is offered the first time you open the app.
+   - Click **Install**, accept the Windows permission prompt and follow the installer. Restart Windows if asked.
+
+Setup downloads the official installers from the author's GitHub releases and checks their SHA-256 before opening them. To see the screen again, run `KbmToDs4.exe --setup`. If you have no internet on that PC, install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) by hand.
 
 > ViGEmBus is no longer developed by its author, but its last version still works on Windows 10/11.
-> If the driver is missing, the app still opens but shows **"virtual DS4 MISSING"** and sends nothing.
 
 ## Quick start
 1. Open KbmToDs4 and then your game.
-2. Focus the game window and press the **toggle key** (default `'`, the apostrophe key; configurable in the UI).
+2. Focus the game window and press the **toggle key** (default `'`, the quotes key; the app finds it on your keyboard layout, including ABNT2; configurable in the UI).
 3. The cursor is locked to the center of the game window and hidden. Mapped keys now drive the controller.
 4. Press the toggle key again, or `Pause/Break`, to go back to the desktop.
 
@@ -167,14 +170,14 @@ The only NuGet dependency is [`Nefarius.ViGEm.Client`](https://www.nuget.org/pac
 ## Project structure
 ```
 src/KbmToDs4/
-├── Core/                 Ds4Control, PhysicalInput, MappingTable, Native (P/Invoke)
+├── Core/                 Ds4Control, PhysicalInput, KeyboardLayout, MappingTable, Native (P/Invoke)
 ├── InputHook/            WH_KEYBOARD_LL + WH_MOUSE_LL + Raw Input on a dedicated thread
 ├── VirtualController/    ViGEm DS4 wrapper, report builder, null fallback
 ├── MappingValidator/     1:1 bijection, conflict detection, defaults
 ├── MouseToStickEngine/   Sensitivity, curves, anti-deadzone, smoothing, 360° direction window
 ├── ConfigManager/        Profile model + atomic JSON load/save
-├── Engine/               ControllerEngine (report loop), CursorLock, HidHideManager
-├── Gui/                  MainForm, DiagnosticsView, DarkTheme
+├── Engine/               ControllerEngine (report loop), CursorLock, HidHideManager, DriverSetup
+├── Gui/                  MainForm, SetupForm, DiagnosticsView, DarkTheme
 └── Program.cs            Single instance, cursor safety on exit/crash
 ```
 
@@ -204,7 +207,8 @@ If a hand-edited profile contains invalid or duplicate entries, they are **dropp
 
 | Problem | Fix |
 |---|---|
-| "virtual DS4 MISSING" | Install ViGEmBus and reboot |
+| "Virtual DS4 MISSING" | Restart Windows, then run `KbmToDs4.exe --setup` |
+| The toggle key does nothing | Click **Change** next to *Toggle* and press the key you want |
 | Game sees two controllers | Close DS4Windows, disable Steam Input, or use the HidHide option |
 | Keys don't reach the game | Run KbmToDs4 as administrator if the game runs as admin |
 | Cursor stays hidden after a forced kill | Reopen the app and click **Release cursor**, or log off and back on |

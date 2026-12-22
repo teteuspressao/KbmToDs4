@@ -1,7 +1,6 @@
 {
-  "Version": 1,
+  "Version": 2,
   "Name": "Max precision",
-  "ToggleVk": 222,
   "EmergencyVk": 19,
   "SensX": 1,
   "SensY": 1,

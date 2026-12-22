@@ -28,8 +28,10 @@ public sealed partial class HidHideManager
     public HidHideManager(string stateDirectory)
     {
         _stateFile = Path.Combine(stateDirectory, "hidhide_state.json");
-        CliPath = CliCandidates.FirstOrDefault(File.Exists);
+        CliPath = FindCli();
     }
+
+    public static string? FindCli() => CliCandidates.FirstOrDefault(File.Exists);
 
     public string? CliPath { get; }
     public bool Available => CliPath != null;

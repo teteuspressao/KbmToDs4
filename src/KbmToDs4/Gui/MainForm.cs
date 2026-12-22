@@ -93,7 +93,7 @@ public sealed class MainForm : Form
         };
     }
 
-    private bool IsReservedKey(int vk) => vk == (_profile?.ToggleVk ?? 0xDE) || vk == (_profile?.EmergencyVk ?? 0x13);
+    private bool IsReservedKey(int vk) => vk == (_profile?.ToggleVk ?? KeyboardLayout.ApostropheVk) || vk == (_profile?.EmergencyVk ?? 0x13);
 
     // ================================================================== construção da UI
 

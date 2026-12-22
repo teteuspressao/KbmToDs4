@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using KbmToDs4.Core;
 
 namespace KbmToDs4.Config;
 
@@ -39,8 +40,15 @@ public sealed class ConfigManager
     public Profile Load(string path)
     {
         string json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<Profile>(json, JsonOptions)
-               ?? throw new InvalidDataException("Profile file is empty.");
+        var profile = JsonSerializer.Deserialize<Profile>(json, JsonOptions)
+                      ?? throw new InvalidDataException("Profile file is empty.");
+        if (profile.Version < 2)
+        {
+            // v1.0.0 saved the US apostrophe key as the default, which is another key on ABNT2.
+            if (profile.ToggleVk == 0xDE) profile.ToggleVk = KeyboardLayout.ApostropheVk;
+            profile.Version = 2;
+        }
+        return profile;
     }
 
     /// <summary>Escrita atômica (arquivo temporário + move).</summary>

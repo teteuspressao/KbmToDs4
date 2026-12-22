@@ -10,6 +10,7 @@
     <RootNamespace>KbmToDs4</RootNamespace>
     <AssemblyName>KbmToDs4</AssemblyName>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <Version>1.1.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- GC de baixa latência / sem pausas longas na thread de saída -->
     <ServerGarbageCollection>false</ServerGarbageCollection>

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using KbmToDs4.Config;
 using KbmToDs4.Engine;
 using KbmToDs4.Gui;
 
@@ -7,7 +8,7 @@ namespace KbmToDs4;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         using var mutex = new Mutex(true, "KbmToDs4.SingleInstance", out bool isFirst);
         if (!isFirst)
@@ -38,6 +39,17 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+
+        // Drivers: ViGEmBus is required; HidHide is only offered on the first run (or with --setup).
+        bool firstRun = !File.Exists(new ConfigManager().LastProfilePath);
+        if (args.Contains("--setup")
+            || !DriverSetup.IsViGEmBusReady()
+            || (firstRun && !DriverSetup.IsHidHideInstalled()))
+        {
+            using var setup = new SetupForm();
+            if (setup.ShowDialog() != DialogResult.OK) return;
+        }
+
         Application.Run(new MainForm());
     }
 }

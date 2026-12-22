@@ -1,4 +1,5 @@
 using KbmToDs4.Aim;
+using KbmToDs4.Core;
 using KbmToDs4.Mapping;
 
 namespace KbmToDs4.Config;
@@ -6,11 +7,11 @@ namespace KbmToDs4.Config;
 /// <summary>Perfil serializado em JSON (pasta "profiles" ao lado do executável).</summary>
 public sealed class Profile
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
     public string Name { get; set; } = "Default 1:1";
 
-    /// <summary>Virtual-key do atalho de toggle. Padrão: VK_OEM_7 (') = 0xDE.</summary>
-    public int ToggleVk { get; set; } = 0xDE;
+    /// <summary>Virtual-key do atalho de toggle. Padrão: a tecla que digita ' no teclado do usuário.</summary>
+    public int ToggleVk { get; set; } = KeyboardLayout.ApostropheVk;
 
     /// <summary>Virtual-key da emergência (desliga o modo e libera o cursor). Padrão: VK_PAUSE = 0x13.</summary>
     public int EmergencyVk { get; set; } = 0x13;
